@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ADD COLUMN "pipeline_checkpoint" jsonb DEFAULT 'null'::jsonb;
