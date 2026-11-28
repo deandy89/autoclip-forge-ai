@@ -205,12 +205,21 @@ docker build -f worker/Dockerfile -t clipforge-worker .
 docker run --env-file .env clipforge-worker
 ```
 
+### 8. Deploying the Web App on Vercel
+Because Vercel serverless functions cannot host long-running FFmpeg transcoding loops, run **the Next.js web app on Vercel** while hosting the worker via [worker/Dockerfile](worker/Dockerfile) (Railway, Render, Fly.io, or a VPS):
+
+1. **Hosted PostgreSQL**: Provision Neon / Supabase / Vercel Postgres, set `DATABASE_URL` in Vercel (SSL is enabled automatically for non-local hosts), and apply the Drizzle schema once (`npm run db:push`).
+2. **Hosted Redis**: Provision Upstash Redis (`rediss://...` TLS supported cleanly) and set `REDIS_URL` in both Vercel and your external worker.
+3. **Cloudflare R2 CORS**: Add your Vercel domain (`https://your-app.vercel.app`) to the R2 bucket CORS `AllowedOrigins` (`GET`, `PUT`, `HEAD`) so direct presigned uploads and playback work from production.
+4. **Verify Readiness**: After deploying, inspect `https://your-app.vercel.app/api/health` to confirm `databaseConnected`, `schemaReady`, `redisConfigured`, and `r2Configured` are `true`.
+
 ---
 
 ## API Reference
 
 | Endpoint | Method | Purpose |
 | :--- | :--- | :--- |
+| `/api/health` | `GET` | Non-secret readiness check verifying DB connectivity, Drizzle schema, Redis, and R2 env config. |
 | `/api/upload/presigned` | `POST` | Validates file metadata (`mp4`/`mov`/`webm`/`mkv`, `<= 2 GB`) and returns a scoped R2 presigned `PUT` URL. |
 | `/api/projects` | `GET` | Lists authenticated user projects (`?search=&status=`) with clips and live credit balance. |
 | `/api/projects` | `POST` | Atomically deducts credit minutes, inserts project row, and dispatches BullMQ `process-video` (refunds on queue error). |

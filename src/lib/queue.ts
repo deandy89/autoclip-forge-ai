@@ -32,14 +32,29 @@ const globalForQueue = globalThis as unknown as {
 
 function getRedisConnection(): IORedis {
   if (!globalForQueue.redisConnection) {
-    const redisUrl = process.env.REDIS_URL ?? "redis://localhost:6379";
+    const redisUrl =
+      process.env.REDIS_URL?.trim() || "redis://localhost:6379";
+    const useTls = redisUrl.startsWith("rediss://");
+
     globalForQueue.redisConnection = new IORedis(redisUrl, {
-      maxRetriesPerRequest: null,
+      maxRetriesPerRequest: 2,
       enableReadyCheck: false,
       lazyConnect: true,
+      connectTimeout: 5000,
+      commandTimeout: 5000,
+      retryStrategy: (times) => (times <= 2 ? times * 200 : null),
+      ...(useTls ? { tls: { rejectUnauthorized: false } } : {}),
     });
   }
   return globalForQueue.redisConnection;
+}
+
+function assertQueueConfigured(): void {
+  if (process.env.VERCEL && !process.env.REDIS_URL?.trim()) {
+    throw new Error(
+      "REDIS_URL is not configured in Vercel Environment Variables. Configure an external Redis (e.g. Upstash) and run the external FFmpeg worker."
+    );
+  }
 }
 
 /**
@@ -70,6 +85,7 @@ export function getVideoQueue(): Queue {
 export async function enqueueProcessVideoJob(
   payload: ProcessVideoJobPayload
 ): Promise<string> {
+  assertQueueConfigured();
   const queue = getVideoQueue();
   const job = await queue.add("process-video", payload, {
     jobId: `process-${payload.projectId}`,
@@ -83,6 +99,7 @@ export async function enqueueProcessVideoJob(
 export async function enqueueRenderClipJob(
   payload: RenderClipJobPayload
 ): Promise<string> {
+  assertQueueConfigured();
   const queue = getVideoQueue();
   const job = await queue.add("render-clip", payload, {
     jobId: `render-${payload.clipId}-${Date.now()}`,

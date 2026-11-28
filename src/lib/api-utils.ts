@@ -159,17 +159,25 @@ export function handleApiError(error: unknown): NextResponse {
   }
 
   const codes = extractErrorCodes(error);
+  const isCloudRuntime =
+    Boolean(process.env.VERCEL) || process.env.NODE_ENV === "production";
 
   if (
     codes.has("ECONNREFUSED") ||
+    codes.has("ECONNRESET") ||
     codes.has("ENOTFOUND") ||
-    codes.has("ETIMEDOUT")
+    codes.has("ETIMEDOUT") ||
+    codes.has("28P01") ||
+    codes.has("28000") ||
+    codes.has("DEPTH_ZERO_SELF_SIGNED_CERT") ||
+    codes.has("SELF_SIGNED_CERT_IN_CHAIN")
   ) {
     console.error("[ClipForge DB Connection Error]", error);
     return NextResponse.json(
       {
-        error:
-          "Cannot connect to PostgreSQL. Start Docker Desktop, run 'docker compose up -d', and run 'npm run db:push'.",
+        error: isCloudRuntime
+          ? "Cannot connect to PostgreSQL. Verify DATABASE_URL (and SSL settings) in your deployment Environment Variables and ensure schema migrations are applied."
+          : "Cannot connect to PostgreSQL. Start Docker Desktop, run 'docker compose up -d', and run 'npm run db:push'.",
         code: "DATABASE_UNAVAILABLE",
       },
       { status: 503 }

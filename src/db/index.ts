@@ -8,24 +8,47 @@ const globalForDb = globalThis as unknown as {
 
 function getConnectionString(): string {
   return (
-    process.env.DATABASE_URL ??
+    process.env.DATABASE_URL?.trim() ||
     "postgresql://clipforge:clipforge_secret@localhost:5432/clipforge"
   );
 }
 
+function shouldUseSsl(connectionString: string): boolean {
+  if (process.env.DATABASE_SSL?.toLowerCase() === "false") {
+    return false;
+  }
+  if (process.env.DATABASE_SSL?.toLowerCase() === "true") {
+    return true;
+  }
+  if (/sslmode=disable/i.test(connectionString)) {
+    return false;
+  }
+  if (/sslmode=(require|verify-ca|verify-full|prefer)/i.test(connectionString)) {
+    return true;
+  }
+  const isLocalHost =
+    /(@|\/\/)(localhost|127\.0\.0\.1|postgres)(:|\/|$)/i.test(connectionString);
+  return !isLocalHost;
+}
+
+const connectionString = getConnectionString();
+
 /**
- * Reuses a singleton PostgreSQL connection pool across Next.js hot reloads.
+ * Reuses a singleton PostgreSQL connection pool across hot reloads and warm serverless invocations.
  */
 export const pool =
   globalForDb.pgPool ??
   new Pool({
-    connectionString: getConnectionString(),
-    max: 10,
+    connectionString,
+    max: process.env.VERCEL ? 3 : 10,
+    connectionTimeoutMillis: 10000,
+    idleTimeoutMillis: 20000,
+    ...(shouldUseSsl(connectionString)
+      ? { ssl: { rejectUnauthorized: false } }
+      : {}),
   });
 
-if (process.env.NODE_ENV !== "production") {
-  globalForDb.pgPool = pool;
-}
+globalForDb.pgPool = pool;
 
 export const db = drizzle(pool, { schema });
 export * from "./schema";
