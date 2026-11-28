@@ -14,8 +14,7 @@ export interface SampleClipSeed {
 export const SAMPLE_PROJECT_TITLE =
   "Founder Playbook: Scaling B2B AI Products to $10M ARR (Sample)";
 
-export const SAMPLE_SOURCE_VIDEO_KEY =
-  "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4";
+export const SAMPLE_SOURCE_VIDEO_KEY = "/sample/sample-source.mp4";
 
 export const SAMPLE_PROJECT_DURATION_SECONDS = 420;
 
@@ -28,8 +27,7 @@ export const SAMPLE_CLIPS: SampleClipSeed[] = [
     startTime: 0,
     endTime: 15,
     captionStyle: "hormozi_green",
-    renderedVideoKey:
-      "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+    renderedVideoKey: "/sample/sample-clip.mp4",
     transcriptWords: [
       { word: "Ninety", start: 0.2, end: 0.65 },
       { word: "percent", start: 0.65, end: 1.05 },
@@ -66,8 +64,7 @@ export const SAMPLE_CLIPS: SampleClipSeed[] = [
     startTime: 18,
     endTime: 33,
     captionStyle: "clean_white",
-    renderedVideoKey:
-      "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
+    renderedVideoKey: "/sample/sample-clip.mp4",
     transcriptWords: [
       { word: "We", start: 18.2, end: 18.45 },
       { word: "changed", start: 18.45, end: 18.95 },
@@ -97,8 +94,7 @@ export const SAMPLE_CLIPS: SampleClipSeed[] = [
     startTime: 40,
     endTime: 55,
     captionStyle: "minimal_box",
-    renderedVideoKey:
-      "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
+    renderedVideoKey: "/sample/sample-clip.mp4",
     transcriptWords: [
       { word: "Enterprise", start: 40.3, end: 41.0 },
       { word: "buyers", start: 41.0, end: 41.55 },
@@ -125,8 +121,7 @@ export const SAMPLE_CLIPS: SampleClipSeed[] = [
     startTime: 65,
     endTime: 80,
     captionStyle: "hormozi_green",
-    renderedVideoKey:
-      "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoy.mp4",
+    renderedVideoKey: "/sample/sample-clip.mp4",
     transcriptWords: [
       { word: "Record", start: 65.2, end: 65.7 },
       { word: "one", start: 65.7, end: 66.0 },

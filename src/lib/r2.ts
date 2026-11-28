@@ -150,6 +150,9 @@ export async function createPresignedUploadUrl(params: {
   };
 }
 
+const LEGACY_BROKEN_SAMPLE_URL_PREFIX =
+  "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/";
+
 /**
  * Resolves an R2 object key, public CDN URL, or local sample path to a playable video URL.
  */
@@ -159,6 +162,10 @@ export async function resolvePlayableMediaUrl(
 ): Promise<string | null> {
   if (!keyOrUrl) {
     return null;
+  }
+
+  if (keyOrUrl.startsWith(LEGACY_BROKEN_SAMPLE_URL_PREFIX)) {
+    return "/sample/sample-clip.mp4";
   }
 
   if (

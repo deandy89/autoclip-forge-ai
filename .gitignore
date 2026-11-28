@@ -37,6 +37,7 @@ next-env.d.ts
 /.cache
 /tmp
 *.mp4
+!public/sample/*.mp4
 *.mov
 *.mkv
 *.webm
