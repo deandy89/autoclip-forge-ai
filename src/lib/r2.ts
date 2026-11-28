@@ -37,6 +37,20 @@ const globalForR2 = globalThis as unknown as {
   r2Client: S3Client | undefined;
 };
 
+function isUsablePublicCdnUrl(urlValue?: string): string | undefined {
+  if (!urlValue) return undefined;
+  try {
+    const parsed = new URL(urlValue);
+    // The S3 API endpoint (*.r2.cloudflarestorage.com) requires SigV4 auth and is never public.
+    if (parsed.hostname.endsWith(".r2.cloudflarestorage.com")) {
+      return undefined;
+    }
+    return urlValue.replace(/\/$/, "");
+  } catch {
+    return undefined;
+  }
+}
+
 function readR2Config(): R2Config | null {
   const accountId = process.env.R2_ACCOUNT_ID?.trim();
   const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim();
@@ -58,7 +72,7 @@ function readR2Config(): R2Config | null {
     accessKeyId,
     secretAccessKey,
     bucketName,
-    publicUrl: process.env.R2_PUBLIC_URL?.trim() || undefined,
+    publicUrl: isUsablePublicCdnUrl(process.env.R2_PUBLIC_URL?.trim()),
   };
 }
 

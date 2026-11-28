@@ -309,8 +309,21 @@ export function ClipWorkspaceClient({ projectId }: ClipWorkspaceClientProps) {
       if (!usingRenderedUrl && el.currentTime < draftStartTime) {
         el.currentTime = draftStartTime;
       }
-      void el.play();
-      setIsPlaying(true);
+      setActionError(null);
+      void el.play().then(
+        () => {
+          setIsPlaying(true);
+        },
+        (err) => {
+          setIsPlaying(false);
+          if (err instanceof DOMException && err.name === "AbortError") {
+            return;
+          }
+          setActionError(
+            "Unable to play video stream. Verify media access or refresh the workspace."
+          );
+        }
+      );
     } else {
       el.pause();
       setIsPlaying(false);
@@ -652,10 +665,10 @@ export function ClipWorkspaceClient({ projectId }: ClipWorkspaceClientProps) {
                       src={playerSrc}
                       playsInline
                       preload="metadata"
-                      crossOrigin="anonymous"
                       className="h-full w-full object-cover"
                       onLoadedMetadata={(e) => {
                         const el = e.currentTarget;
+                        setActionError(null);
                         setVideoElementDuration(
                           Number.isFinite(el.duration) && el.duration > 0
                             ? el.duration
@@ -664,6 +677,12 @@ export function ClipWorkspaceClient({ projectId }: ClipWorkspaceClientProps) {
                         if (!usingRenderedUrl) {
                           el.currentTime = draftStartTime;
                         }
+                      }}
+                      onError={() => {
+                        setIsPlaying(false);
+                        setActionError(
+                          "Failed to load video stream from storage."
+                        );
                       }}
                       onEnded={() => setIsPlaying(false)}
                       onClick={togglePlayPause}
