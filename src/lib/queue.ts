@@ -50,9 +50,14 @@ function getRedisConnection(): IORedis {
 }
 
 function assertQueueConfigured(): void {
-  if (process.env.VERCEL && !process.env.REDIS_URL?.trim()) {
+  const redisUrl = process.env.REDIS_URL?.trim();
+  const pointsToLocalhost =
+    Boolean(redisUrl) &&
+    /\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(redisUrl!);
+
+  if (process.env.VERCEL && (!redisUrl || pointsToLocalhost)) {
     throw new Error(
-      "REDIS_URL is not configured in Vercel Environment Variables. Configure an external Redis (e.g. Upstash) and run the external FFmpeg worker."
+      "REDIS_URL is missing or points to localhost in Vercel Environment Variables. Configure a cloud Redis (e.g. Upstash rediss://...) and run the external FFmpeg worker."
     );
   }
 }
