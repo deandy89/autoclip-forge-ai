@@ -8,11 +8,11 @@ const ASS_PLAY_RES_Y = 1920;
  * Formats seconds into ASS timestamp format H:MM:SS.cc (centiseconds).
  */
 export function formatAssTimestamp(seconds: number): string {
-  const safe = Math.max(0, seconds);
-  const hours = Math.floor(safe / 3600);
-  const minutes = Math.floor((safe % 3600) / 60);
-  const secs = Math.floor(safe % 60);
-  const centis = Math.min(99, Math.round((safe - Math.floor(safe)) * 100));
+  const totalCentis = Math.max(0, Math.round(seconds * 100));
+  const hours = Math.floor(totalCentis / 360000);
+  const minutes = Math.floor((totalCentis % 360000) / 6000);
+  const secs = Math.floor((totalCentis % 6000) / 100);
+  const centis = totalCentis % 100;
 
   return `${hours}:${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(centis).padStart(2, "0")}`;
 }
@@ -100,35 +100,72 @@ export function generateAssSubtitles(params: {
 
   const clipDuration = Math.max(0.5, clipEndTime - clipStartTime);
 
-  // Filter words overlapping the trimmed clip range and rebase timestamps to clip-relative seconds
-  const clipRelativeWords: TranscriptWord[] = transcriptWords
-    .filter((w) => w.end > clipStartTime && w.start < clipEndTime)
-    .map((w) => ({
-      word: w.word,
-      start: Math.max(0, w.start - clipStartTime),
-      end: Math.min(clipDuration, Math.max(w.start - clipStartTime + 0.08, w.end - clipStartTime)),
-    }))
-    .filter((w) => w.word.trim().length > 0 && w.end > w.start);
+  // Filter words overlapping the trimmed clip range, rebase to clip-relative time, and ensure monotonic starts
+  const clipRelativeWords: TranscriptWord[] = [];
+  let minAllowedStart = 0;
+
+  for (const w of transcriptWords) {
+    if (w.end <= clipStartTime || w.start >= clipEndTime) continue;
+    const text = w.word.trim();
+    if (!text) continue;
+
+    const rawStart = Math.max(minAllowedStart, w.start - clipStartTime);
+    if (rawStart >= clipDuration) break;
+
+    const rawEnd = Math.min(
+      clipDuration,
+      Math.max(rawStart + 0.05, w.end - clipStartTime)
+    );
+    clipRelativeWords.push({ word: text, start: rawStart, end: rawEnd });
+    minAllowedStart = rawStart + 0.02;
+  }
 
   const chunks = groupWordsIntoChunks(clipRelativeWords, 3);
-  const events: string[] = [];
+  const timelineEntries: Array<{
+    start: number;
+    idealEnd: number;
+    lineText: string;
+  }> = [];
 
   for (const chunkWords of chunks) {
     for (let i = 0; i < chunkWords.length; i++) {
       const word = chunkWords[i];
-      const nextWord = chunkWords[i + 1];
-      const startSec = word.start;
-      const endSec = nextWord
-        ? Math.max(word.end, Math.min(nextWord.start, word.end + 0.15))
+      const nextWordInChunk = chunkWords[i + 1];
+      const idealEnd = nextWordInChunk
+        ? Math.min(word.end + 0.12, Math.max(word.end, nextWordInChunk.start))
         : Math.min(clipDuration, word.end + 0.08);
 
-      if (endSec <= startSec) continue;
-
-      const lineText = formatPhraseForActiveWord(chunkWords, i, captionStyle);
-      events.push(
-        `Dialogue: 0,${formatAssTimestamp(startSec)},${formatAssTimestamp(endSec)},Default,,0,0,0,,${lineText}`
-      );
+      timelineEntries.push({
+        start: word.start,
+        idealEnd,
+        lineText: formatPhraseForActiveWord(chunkWords, i, captionStyle),
+      });
     }
+  }
+
+  // Strictly prevent consecutive ASS Dialogue events from overlapping (even after centisecond rounding)
+  const events: string[] = [];
+  for (let i = 0; i < timelineEntries.length; i++) {
+    const entry = timelineEntries[i];
+    const nextEntry = timelineEntries[i + 1];
+
+    const startCentis = Math.max(0, Math.round(entry.start * 100));
+    const maxEndCentis = nextEntry
+      ? Math.max(startCentis, Math.round(nextEntry.start * 100))
+      : Math.round(clipDuration * 100);
+    const idealEndCentis = Math.round(entry.idealEnd * 100);
+    const clampedEndCentis = Math.min(
+      maxEndCentis,
+      Math.max(startCentis + 2, idealEndCentis)
+    );
+
+    if (clampedEndCentis <= startCentis) continue;
+
+    const startSec = startCentis / 100;
+    const endSec = clampedEndCentis / 100;
+    events.push(
+      `Dialogue: 0,${formatAssTimestamp(startSec)},${formatAssTimestamp(endSec)},Default,,0,0,0,,${entry.lineText}`
+    );
   }
 
   const header = [
