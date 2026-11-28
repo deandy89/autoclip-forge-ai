@@ -23,7 +23,11 @@ interface UploadVideoModalProps {
   onCreated: () => Promise<void> | void;
 }
 
-function readVideoDurationSeconds(file: File): Promise<number> {
+function readVideoMetadata(file: File): Promise<{
+  durationSeconds: number;
+  width: number;
+  height: number;
+}> {
   return new Promise((resolve) => {
     const objectUrl = URL.createObjectURL(file);
     const video = document.createElement("video");
@@ -38,13 +42,15 @@ function readVideoDurationSeconds(file: File): Promise<number> {
       const duration = Number.isFinite(video.duration)
         ? Math.max(1, Math.round(video.duration))
         : 60;
+      const width = video.videoWidth || 1920;
+      const height = video.videoHeight || 1080;
       cleanup();
-      resolve(duration);
+      resolve({ durationSeconds: duration, width, height });
     };
 
     video.onerror = () => {
       cleanup();
-      resolve(60);
+      resolve({ durationSeconds: 60, width: 1920, height: 1080 });
     };
 
     video.src = objectUrl;
@@ -99,6 +105,7 @@ export function UploadVideoModal({
   const [title, setTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [detectedDuration, setDetectedDuration] = useState<number | null>(null);
+  const [isVerticalSource, setIsVerticalSource] = useState(false);
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [youtubeMinutes, setYoutubeMinutes] = useState("3");
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -110,6 +117,7 @@ export function UploadVideoModal({
     setTitle("");
     setFile(null);
     setDetectedDuration(null);
+    setIsVerticalSource(false);
     setYoutubeUrl("");
     setYoutubeMinutes("3");
     setUploadProgress(0);
@@ -124,6 +132,7 @@ export function UploadVideoModal({
 
     if (!selected) {
       setDetectedDuration(null);
+      setIsVerticalSource(false);
       return;
     }
 
@@ -132,8 +141,9 @@ export function UploadVideoModal({
       setTitle(baseName);
     }
 
-    const seconds = await readVideoDurationSeconds(selected);
-    setDetectedDuration(seconds);
+    const meta = await readVideoMetadata(selected);
+    setDetectedDuration(meta.durationSeconds);
+    setIsVerticalSource(meta.height > meta.width);
   }
 
   const estimatedMinutes =
@@ -304,6 +314,14 @@ export function UploadVideoModal({
                   }
                 />
               </label>
+
+              {isVerticalSource && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  This video is already vertical (9:16). Make sure it does not
+                  already have burned-in subtitles, or ClipForge will burn a
+                  second caption layer on top of them.
+                </div>
+              )}
 
               {(submitting || uploadProgress > 0) && (
                 <div className="space-y-1.5 rounded-lg border border-border bg-secondary/40 p-3">

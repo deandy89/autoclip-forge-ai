@@ -96,6 +96,8 @@ export function ClipWorkspaceClient({ projectId }: ClipWorkspaceClientProps) {
   const [videoElementDuration, setVideoElementDuration] = useState(15);
   const [isSubmittingRender, setIsSubmittingRender] = useState(false);
   const [forceDraftOverlay, setForceDraftOverlay] = useState(false);
+  const [isDirtyDraft, setIsDirtyDraft] = useState(false);
+  const lastClipIdRef = useRef<string | null>(null);
 
   const fetchWorkspace = useCallback(
     async (silent = false) => {
@@ -139,19 +141,29 @@ export function ClipWorkspaceClient({ projectId }: ClipWorkspaceClientProps) {
     [clips, selectedClipId]
   );
 
-  // Sync draft editor state whenever selected clip changes
+  // Sync draft editor state whenever selected clip changes or polling refreshes server clip without local edits
   useEffect(() => {
     if (!activeClip) return;
+    const switchedClip = lastClipIdRef.current !== activeClip.id;
+    if (!switchedClip && isDirtyDraft) return;
+
+    lastClipIdRef.current = activeClip.id;
     setDraftTitle(activeClip.title);
     setDraftStartTime(activeClip.startTime);
     setDraftEndTime(activeClip.endTime);
     setDraftStyle(activeClip.captionStyle);
     setDraftWords(activeClip.transcriptWords ?? []);
-    setIsPlaying(false);
-    setVideoCurrentTime(0);
-    setActionError(null);
-    setForceDraftOverlay(false);
-  }, [activeClip?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (switchedClip) {
+      setIsPlaying(false);
+      setVideoCurrentTime(0);
+      setActionError(null);
+      setForceDraftOverlay(false);
+      setIsDirtyDraft(false);
+    }
+  }, [
+    activeClip,
+    isDirtyDraft,
+  ]);
 
   // Auto-poll every 3s while project is processing or any clip is rendering
   const isActivelyProcessing = useMemo(() => {
@@ -253,6 +265,7 @@ export function ClipWorkspaceClient({ projectId }: ClipWorkspaceClientProps) {
   );
 
   function handleBulkTranscriptChange(nextText: string) {
+    setIsDirtyDraft(true);
     const tokens = nextText
       .split(/\s+/)
       .map((t) => t.trim())
@@ -285,6 +298,7 @@ export function ClipWorkspaceClient({ projectId }: ClipWorkspaceClientProps) {
   }
 
   function handleWordTextEdit(index: number, nextWord: string) {
+    setIsDirtyDraft(true);
     setDraftWords((prev) =>
       prev.map((item, idx) =>
         idx === index ? { ...item, word: nextWord } : item
@@ -410,6 +424,8 @@ export function ClipWorkspaceClient({ projectId }: ClipWorkspaceClientProps) {
             : c
         )
       );
+      setIsDirtyDraft(false);
+      setForceDraftOverlay(false);
 
       setActionMessage(
         "Re-render queued in BullMQ! FFmpeg is burning updated captions into 9:16 MP4..."
@@ -812,6 +828,7 @@ export function ClipWorkspaceClient({ projectId }: ClipWorkspaceClientProps) {
                     value={[draftStartTime, draftEndTime]}
                     onValueChange={([nextStart, nextEnd]) => {
                       if (nextEnd - nextStart >= 1) {
+                        setIsDirtyDraft(true);
                         setDraftStartTime(Number(nextStart.toFixed(1)));
                         setDraftEndTime(Number(nextEnd.toFixed(1)));
                       }
@@ -837,6 +854,7 @@ export function ClipWorkspaceClient({ projectId }: ClipWorkspaceClientProps) {
                             val >= 0 &&
                             val <= draftEndTime - 1
                           ) {
+                            setIsDirtyDraft(true);
                             setDraftStartTime(val);
                           }
                         }}
@@ -861,6 +879,7 @@ export function ClipWorkspaceClient({ projectId }: ClipWorkspaceClientProps) {
                             val >= draftStartTime + 1 &&
                             val <= timelineMax
                           ) {
+                            setIsDirtyDraft(true);
                             setDraftEndTime(val);
                           }
                         }}
@@ -895,7 +914,10 @@ export function ClipWorkspaceClient({ projectId }: ClipWorkspaceClientProps) {
                     <Input
                       id="clip-title-input"
                       value={draftTitle}
-                      onChange={(e) => setDraftTitle(e.target.value)}
+                      onChange={(e) => {
+                        setIsDirtyDraft(true);
+                        setDraftTitle(e.target.value);
+                      }}
                     />
                   </div>
 
@@ -989,7 +1011,10 @@ export function ClipWorkspaceClient({ projectId }: ClipWorkspaceClientProps) {
                           <button
                             key={option.id}
                             type="button"
-                            onClick={() => setDraftStyle(option.id)}
+                            onClick={() => {
+                              setIsDirtyDraft(true);
+                              setDraftStyle(option.id);
+                            }}
                             className={cn(
                               "w-full rounded-xl border p-3.5 text-left transition-all",
                               selected
