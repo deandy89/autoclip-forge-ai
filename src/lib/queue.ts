@@ -30,11 +30,37 @@ const globalForQueue = globalThis as unknown as {
   videoQueue: Queue | undefined;
 };
 
+/**
+ * Normalizes REDIS_URL inputs (including pasted `redis-cli --tls -u redis://...` snippets)
+ * and upgrades Upstash/TLS endpoints to `rediss://`.
+ */
+export function normalizeRedisUrl(raw?: string): string {
+  const trimmed = raw?.trim();
+  if (!trimmed) return "redis://localhost:6379";
+
+  const hasTlsFlag = /--tls\b/i.test(trimmed);
+  const matches = trimmed.match(/rediss?:\/\/[^\s"']+/gi);
+  let extracted =
+    matches && matches.length > 0 ? matches[matches.length - 1] : trimmed;
+
+  if (
+    extracted.startsWith("redis://") &&
+    (hasTlsFlag || /\.upstash\.io\b/i.test(extracted))
+  ) {
+    extracted = `rediss://${extracted.slice("redis://".length)}`;
+  }
+
+  return extracted;
+}
+
+export function shouldUseRedisTls(redisUrl: string): boolean {
+  return redisUrl.startsWith("rediss://");
+}
+
 function getRedisConnection(): IORedis {
   if (!globalForQueue.redisConnection) {
-    const redisUrl =
-      process.env.REDIS_URL?.trim() || "redis://localhost:6379";
-    const useTls = redisUrl.startsWith("rediss://");
+    const redisUrl = normalizeRedisUrl(process.env.REDIS_URL);
+    const useTls = shouldUseRedisTls(redisUrl);
 
     globalForQueue.redisConnection = new IORedis(redisUrl, {
       maxRetriesPerRequest: 2,
@@ -50,12 +76,12 @@ function getRedisConnection(): IORedis {
 }
 
 function assertQueueConfigured(): void {
-  const redisUrl = process.env.REDIS_URL?.trim();
+  const raw = process.env.REDIS_URL?.trim();
+  const normalized = normalizeRedisUrl(raw);
   const pointsToLocalhost =
-    Boolean(redisUrl) &&
-    /\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(redisUrl!);
+    /\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(normalized);
 
-  if (process.env.VERCEL && (!redisUrl || pointsToLocalhost)) {
+  if (process.env.VERCEL && (!raw || pointsToLocalhost)) {
     throw new Error(
       "REDIS_URL is missing or points to localhost in Vercel Environment Variables. Configure a cloud Redis (e.g. Upstash rediss://...) and run the external FFmpeg worker."
     );

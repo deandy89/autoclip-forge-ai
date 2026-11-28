@@ -17,6 +17,8 @@ import {
 } from "../src/db";
 import {
   CLIPFORGE_QUEUE_NAME,
+  normalizeRedisUrl,
+  shouldUseRedisTls,
   type ProcessVideoJobPayload,
   type RenderClipJobPayload,
 } from "../src/lib/queue";
@@ -603,10 +605,13 @@ async function handleRenderClipJob(
 }
 
 function startWorker() {
-  const redisUrl = process.env.REDIS_URL ?? "redis://localhost:6379";
+  const redisUrl = normalizeRedisUrl(process.env.REDIS_URL);
   const connection = new IORedis(redisUrl, {
     maxRetriesPerRequest: null,
     enableReadyCheck: false,
+    ...(shouldUseRedisTls(redisUrl)
+      ? { tls: { rejectUnauthorized: false } }
+      : {}),
   });
 
   // Default to concurrency=1 for smooth, quota-predictable sequential video execution
