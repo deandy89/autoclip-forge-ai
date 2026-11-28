@@ -9,7 +9,11 @@ export const dynamic = "force-dynamic";
  * Non-secret readiness endpoint for verifying Vercel / deployment env configuration.
  */
 export async function GET() {
-  const databaseConfigured = Boolean(process.env.DATABASE_URL?.trim());
+  const databaseConfigured = Boolean(
+    process.env.DATABASE_URL_POOLED?.trim() ||
+      process.env.DATABASE_URL?.trim() ||
+      process.env.POSTGRES_URL?.trim()
+  );
   const redisConfigured = Boolean(process.env.REDIS_URL?.trim());
   const r2Configured = Boolean(
     process.env.R2_ACCOUNT_ID?.trim() &&

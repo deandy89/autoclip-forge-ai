@@ -8,7 +8,9 @@ const globalForDb = globalThis as unknown as {
 
 function getConnectionString(): string {
   return (
+    process.env.DATABASE_URL_POOLED?.trim() ||
     process.env.DATABASE_URL?.trim() ||
+    process.env.POSTGRES_URL?.trim() ||
     "postgresql://clipforge:clipforge_secret@localhost:5432/clipforge"
   );
 }
